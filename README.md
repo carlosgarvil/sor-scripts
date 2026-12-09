@@ -67,6 +67,25 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
 
 - `guias/Guia-entrega-examen.md`: cómo prepara el alumnado el adaptador `PUENTE` y qué hace al entregar.
 
+## Buzón de entregas en un contenedor del IES (recomendado)
+
+La misma aplicación de `servidor-entregas/` puede ir en un contenedor LXC de Proxmox dentro de la red del instituto. Así solo se puede entregar desde dentro del centro, el disco no se borra y no hace falta internet, solo la red local.
+
+1. En Proxmox, crea un contenedor Debian 12 o Ubuntu 24.04 (1 núcleo, 512 MB de RAM, 4 GB de disco) con IP fija en la red del IES.
+2. Dentro del contenedor, como root:
+
+   ```bash
+   apt update && apt install -y git
+   git clone https://github.com/carlosgarvil/sor-scripts
+   cd sor-scripts/servidor-entregas && bash instalar.sh
+   ```
+
+   Al terminar muestra la dirección (`http://IP:8080`) y el token del profesor. Las entregas se guardan en `/srv/entregas/<ficha>/`.
+3. Pon esa dirección en `$urlBuzon` del script cifrado.
+4. Comprueba desde un cliente del aula que llega: `Test-NetConnection IP -Port 8080`.
+
+Para recoger las entregas en Ubuntu: `scp -r root@IP:/srv/entregas/SOR-02-12 .` o la descarga en .zip con el token (abajo).
+
 ## Buzón de entregas en Render (prueba)
 
 `servidor-entregas/` es una aplicación mínima (Flask) que recibe las entregas cifradas directamente desde el script, además de Classroom. No pide autenticación al alumnado: como las entregas van cifradas con el certificado del profesor, nadie más puede leerlas.
