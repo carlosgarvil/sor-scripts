@@ -10,8 +10,6 @@
 #     Set-Item WSMan:\localhost\Client\TrustedHosts -Value "*" -Force
 # ============================================================
 
-$contrasenaPorDefecto = "Malaga.2023"
-
 # Carpeta donde se guardan los informes
 $carpeta = Join-Path ([Environment]::GetFolderPath("Desktop")) "Informes_Examen"
 New-Item -ItemType Directory -Path $carpeta -Force | Out-Null
@@ -129,10 +127,10 @@ do {
     if ([string]::IsNullOrWhiteSpace($admin)) { $admin = "Administrador" }
     $usuario = "$dominioNetBIOS\$admin"
 
-    $clave = Read-Host "Contrasena (Enter = la de por defecto)" -AsSecureString
-    if ($clave.Length -eq 0) {
-        $clave = ConvertTo-SecureString $contrasenaPorDefecto -AsPlainText -Force
-    }
+    # La contraseña la escribe el alumno o la alumna: no se guarda en el script
+    do {
+        $clave = Read-Host "Contrasena del administrador (que la escriba el alumno/a)" -AsSecureString
+    } until ($clave.Length -gt 0)
     $credencial = New-Object System.Management.Automation.PSCredential ($usuario, $clave)
 
     Write-Host "Conectando con $ip como $usuario ..." -ForegroundColor Cyan
