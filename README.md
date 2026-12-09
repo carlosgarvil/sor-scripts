@@ -66,3 +66,25 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
 ## Guías
 
 - `guias/Guia-entrega-examen.md`: cómo prepara el alumnado el adaptador `PUENTE` y qué hace al entregar.
+
+## Buzón de entregas en Render (prueba)
+
+`servidor-entregas/` es una aplicación mínima (Flask) que recibe las entregas cifradas directamente desde el script, además de Classroom. No pide autenticación al alumnado: como las entregas van cifradas con el certificado del profesor, nadie más puede leerlas.
+
+| Dirección | Para qué |
+|---|---|
+| `GET /` | Comprobar que está en marcha (y despertarlo) |
+| `POST /entregas/<ficha>?alumno=...&cliente=...` | Recibe una entrega `.cms` (máx. 256 KB) |
+| `GET /profesor/<ficha>?token=...` | Lista las entregas recibidas |
+| `GET /profesor/<ficha>.zip?token=...` | Descarga todas las entregas de esa ficha en un .zip |
+
+**Desplegar:** en Render, *New → Blueprint*, elige este repositorio y usa `render.yaml`. Crea el servicio `sor-entregas` y genera un `TOKEN_PROFESOR` aleatorio (lo ves en *Environment*). Después pon la dirección del servicio en `$urlBuzon` del script cifrado.
+
+**Descargar y descifrar en Ubuntu:**
+
+```bash
+curl -o entregas.zip "https://TU-SERVICIO.onrender.com/profesor/SOR-02-12.zip?token=TU_TOKEN"
+unzip entregas.zip -d entregas && ./correccion/profesor/descifrar-entregas.sh entregas
+```
+
+**Ojo con el plan gratuito:** el disco se borra cuando el servicio se duerme (tras unos 15 minutos sin uso), se reinicia o se vuelve a desplegar. Descarga el .zip en cuanto terminen de entregar. Classroom sigue siendo la entrega oficial.

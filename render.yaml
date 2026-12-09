@@ -1,0 +1,12 @@
+# Despliegue en Render (Blueprint): crea el buzón de entregas de SOR.
+services:
+  - type: web
+    name: sor-entregas
+    runtime: python
+    plan: free
+    rootDir: servidor-entregas
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app
+    envVars:
+      - key: TOKEN_PROFESOR
+        generateValue: true

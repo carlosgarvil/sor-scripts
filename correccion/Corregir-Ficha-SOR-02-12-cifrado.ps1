@@ -290,6 +290,12 @@ Evidencia "GPO Skills_SinPanel" {
 # Parte PÚBLICA del certificado del profesor: solo sirve para cifrar.
 $certificadoProfesor = 'MIIELzCCApegAwIBAgIUTzQs/DWoryJ728uofNFBVhVmnmowDQYJKoZIhvcNAQELBQAwJjEkMCIGA1UEAwwbUHJvZmVzb3IgU09SIC0gQ29ycmVjY2lvbmVzMB4XDTI2MTIwOTEzMjQ1MFoXDTMxMTIwODEzMjQ1MFowJjEkMCIGA1UEAwwbUHJvZmVzb3IgU09SIC0gQ29ycmVjY2lvbmVzMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEA4KpnZCv7o6HMuEqsvL9YEoufeMjYiA5pryovN9oWmFVagh/JtbEVtunkK3Uz651hmYsbEH9cTFZTZavX2LTEsC1JfVzmMqx3DiPFhd5vaewb9iXRsQ2MzQJ1ZI9LtgtpU9WpX6KE+TzxhlM+vIIk8GHio1X41M3SV0MEUuvvBDR15IVdrG7KqVKrG14DZUmPfRB8XywHH1qilyd9c7NNl1PmzBuvd54k/EIXDKZp3QVjOUs1TSPYda6d3O5xX8nlNvg376CQPIb2ZhAY8i6NF/r4YlyawTod2n3ReBQpA3RSmbMQCeOWi8sURi8+xDf6JN7ExEH4o5KiMKTWj1nDmGOB2xZGMUWq55QNuCNWcA/lDdTLetYaf8TdDzKfYq2oZtu3ByZmfbK1QOfKR0QuRgbs5dSgRh442IdeV11U7X8CPMU4LP6g7R8xRUmkWCjlXVEtXXkoH/H8srMNT++BM+8kKOY5wBCTFqfDp5/c9OuGyzAfqWR0QcQXvQwcyRkJAgMBAAGjVTBTMAwGA1UdEwEB/wQCMAAwDgYDVR0PAQH/BAQDAgQwMBQGA1UdJQQNMAsGCSsGAQQBgjdQATAdBgNVHQ4EFgQUwFsjvg8cl3A0/QRhGMoHyLkdwSIwDQYJKoZIhvcNAQELBQADggGBAAbwFSoXRjG4sy9mfUZrz/TRhEm6G7cd9e72iqqN8azFXP25h+MvFaXnai3Dpgt4Ur6DulB3+9Kd5DyGQsSKNqf329s5Pnkxdid2H9cAa40zi823Tf0mENv0mSNUvAFi0GltnIL6bt6hcK9MscsSwmNyOsWx4W8Xt6DZflKf4Fzvz1ws7YAK+a0PdGFc8+7BR05bedeUrx8Eugx7qXZyC9U8rUfpB2OjE3HVSe4J2TXeG47+IBGqBn787Bcn/MAtbYWxMbbah9u1XLpDWkBpvSFqsVSznp1Aqk71xbpoTK/FZapDVazK4DDc1940MiqQyY3S0WxKgN5Chiy/84lKfh1mLMnL+dPBezqboam/A/rhv+ulD09wTOKQ9YkwBUtaix29YCCU7oMtgklzk+7kCRu+9zN+dEo/b5Rn7Nc4pAM/z+Wn8usReN0F7O1FisUZmg3S65Gm6s7BONO9y4uuTTf0Wm344B1iBx+o53hFOi3RXCq9Hx4iF2xg23jxt4TH2A=='
 
+# Buzón de entregas en Render (además de Classroom). Si se deja con
+# CAMBIAR, el envío se salta y solo queda el archivo del Escritorio.
+$urlBuzon = 'https://CAMBIAR.onrender.com'
+$fichaBuzon = 'SOR-02-12'
+$cifradoOK = $false
+
 $escritorio = [Environment]::GetFolderPath('Desktop')
 $archivo = Join-Path $escritorio ("Entrega_SOR_02-12_{0}_{1}.cms" -f $env:COMPUTERNAME, (Get-Date -Format 'yyyy-MM-dd_HH-mm'))
 $rutaCer = Join-Path $env:TEMP "certificado_profesor_sor.cer"
@@ -302,11 +308,29 @@ try {
     Write-Host ""
     Write-Host "Entrega cifrada guardada en: $archivo" -ForegroundColor Green
     Write-Host "Súbela a Classroom tal cual. Si la abres verás texto ilegible: es normal." -ForegroundColor Green
+    $cifradoOK = $true
 } catch {
     Write-Host ""
     Write-Host "No se pudo cifrar la entrega: $(($_.Exception.Message -split "`r?`n")[0])" -ForegroundColor Red
     Write-Host "Avisa al profesor. No se ha guardado ningún archivo." -ForegroundColor Red
 } finally {
     Remove-Item $rutaCer -ErrorAction SilentlyContinue
+}
+
+# ---------- Envío al buzón del profesor ----------
+if ($cifradoOK -and $urlBuzon -notlike '*CAMBIAR*') {
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
+        Write-Host "Enviando la entrega al profesor (puede tardar hasta un minuto)..." -ForegroundColor Cyan
+        Invoke-RestMethod -Uri "$urlBuzon/" -TimeoutSec 90 | Out-Null   # despierta el servicio
+        $consulta = "alumno=$([uri]::EscapeDataString($alumno))&cliente=$([uri]::EscapeDataString($env:COMPUTERNAME))"
+        $r = Invoke-RestMethod -Uri "$urlBuzon/entregas/$fichaBuzon`?$consulta" -Method Post `
+                -Body (Get-Content -Path $archivo -Raw) -ContentType 'text/plain' -TimeoutSec 60
+        Write-Host "Entrega recibida por el profesor: $($r.archivo)" -ForegroundColor Green
+        Write-Host "Aun así, súbela también a Classroom." -ForegroundColor Green
+    } catch {
+        Write-Host "No se pudo enviar al buzón: $(($_.Exception.Message -split "`r?`n")[0])" -ForegroundColor Yellow
+        Write-Host "No pasa nada: sube a Classroom el archivo del Escritorio." -ForegroundColor Yellow
+    }
 }
 }
