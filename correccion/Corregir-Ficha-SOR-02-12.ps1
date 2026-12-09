@@ -7,20 +7,26 @@
 #  SOR\Administrator y SRV-DC01-XX encendido. Usa las RSAT del cliente:
 #  no hace falta sesión remota.
 #
-#  Resultado: en el Escritorio, un .txt con la corrección y un .zip
-#  para entregar (el .txt y su huella SHA-256). El texto también se
-#  copia al portapapeles.
+#  Es una GUÍA para el alumnado: muestra en la consola qué está bien
+#  ([OK]) y qué falta o está mal ([FALLO]) y guarda lo mismo en un
+#  .txt en el Escritorio. No se entrega ni cuenta para nota.
 # ============================================================
 
 $ErrorActionPreference = 'Stop'
-
-$alumno = Read-Host "Escribe tu nombre y apellidos"
 
 $lineas = New-Object System.Collections.Generic.List[string]
 $script:ok = 0
 $script:total = 0
 
-function Escribe($texto) { $lineas.Add($texto); Write-Host $texto }
+function Escribe($texto) {
+    $lineas.Add($texto)
+    $color = if ($texto -like '`[OK`]*') { 'Green' }
+             elseif ($texto -like '`[FALLO`]*' -or $texto -like '`[ERROR`]*') { 'Red' }
+             elseif ($texto -like '`[AVISO`]*') { 'Yellow' }
+             elseif ($texto -like '==*') { 'Cyan' }
+             else { 'Gray' }
+    Write-Host $texto -ForegroundColor $color
+}
 
 function Comprueba($descripcion, [scriptblock]$prueba) {
     # $prueba devuelve $true/$false, o un texto con el motivo del fallo
@@ -73,8 +79,7 @@ try {
 }
 
 # ---------- Cabecera ----------
-Escribe "CORRECCIÓN · SOR · Ficha 02/12/2026 · Skills (I) usuarios y directivas"
-Escribe "Alumno/a      : $alumno"
+Escribe "GUÍA DE CORRECCIÓN · SOR · Ficha 02/12/2026 · Skills (I) usuarios y directivas"
 Escribe "Cliente       : $env:COMPUTERNAME"
 Escribe "Usuario       : $env:USERDOMAIN\$env:USERNAME"
 Escribe "Dominio       : $($dominio.DNSRoot)"
@@ -90,7 +95,7 @@ if ($errorDominio) {
 try {
 
 # ---------- Tarea 5 ----------
-Titulo "Tarea 5 · OU, grupos y usuarios"
+Titulo "Tarea 5 · OU, grupos y usuarios (apartado 2 de la ficha)"
 
 foreach ($nombre in 'Especialistas', 'Comerciales') {
     $ouDN = "OU=$nombre,$dom"
@@ -131,7 +136,7 @@ foreach ($grupo in $usuarios.Keys) {
 }
 
 # ---------- Tarea 8 (a) ----------
-Titulo "Tarea 8 (a) · Bloqueo de cuenta en la Default Domain Policy"
+Titulo "Tarea 8 (a) · Bloqueo de cuenta en la Default Domain Policy (apartado 3)"
 
 Comprueba "Umbral de bloqueo = 3 intentos" {
     $pol = Get-ADDefaultDomainPasswordPolicy
@@ -157,7 +162,7 @@ try {
 } catch { }
 
 # ---------- Tarea 8 (b) ----------
-Titulo "Tarea 8 (b) · GPO Skills_SinPanel"
+Titulo "Tarea 8 (b) · GPO Skills_SinPanel (apartado 4)"
 
 Comprueba "Existe la GPO Skills_SinPanel con la configuración de usuario activa" {
     if (-not (Existe-GPO 'Skills_SinPanel')) { return "la GPO Skills_SinPanel no existe" }
@@ -202,7 +207,7 @@ Comprueba "Usuarios autentificados tiene solo Lectura (GpoRead), no GpoApply" {
 }
 
 # ---------- Limpieza del experimento ----------
-Titulo "Experimento de herencia · limpieza"
+Titulo "Experimento de herencia · limpieza (apartado 5)"
 
 # La GPO de prueba NO se borra: se deja desvinculada. Así se comprueba
 # que el experimento se hizo de verdad (si no existe, no se hizo).
@@ -244,41 +249,21 @@ Comprueba "La herencia ya no está bloqueada en la OU Comerciales" {
 Titulo "Resumen"
 Escribe "Comprobaciones correctas: $($script:ok) de $($script:total)"
 
-# ---------- Guardar ----------
-$escritorio = [Environment]::GetFolderPath('Desktop')
-$archivo = Join-Path $escritorio ("Correccion_SOR_02-12_{0}_{1}.txt" -f $env:COMPUTERNAME, (Get-Date -Format 'yyyy-MM-dd_HH-mm'))
-$lineas | Out-File -FilePath $archivo -Encoding UTF8
-Write-Host ""
-Write-Host "Guardado en: $archivo" -ForegroundColor Green
-
-# Paquete para entregar: el .txt y su huella SHA-256 dentro de un .zip
-try {
-    $hash    = (Get-FileHash -Path $archivo -Algorithm SHA256).Hash
-    $nombre  = Split-Path $archivo -Leaf
-    $archSha = [IO.Path]::ChangeExtension($archivo, 'sha256')
-    "$hash  $nombre" | Out-File -FilePath $archSha -Encoding ASCII
-    $zip = [IO.Path]::ChangeExtension($archivo, 'zip')
-    Compress-Archive -Path $archivo, $archSha -DestinationPath $zip -Force
-    Remove-Item $archSha
-    Write-Host "Para entregar: $zip" -ForegroundColor Green
-} catch {
-    Write-Host "No se pudo crear el .zip: entrega el archivo .txt del Escritorio." -ForegroundColor Yellow
-}
-
-# El portapapeles a veces está ocupado (por ejemplo, por el portapapeles
-# compartido de VirtualBox): se intenta tres veces y, si no, se avisa.
-$copiado = $false
-for ($i = 1; $i -le 3 -and -not $copiado; $i++) {
-    try {
-        $lineas -join "`r`n" | Set-Clipboard -ErrorAction Stop
-        $copiado = $true
-    } catch {
-        Start-Sleep -Milliseconds 500
-    }
-}
-if ($copiado) {
-    Write-Host "El resultado también está copiado en el portapapeles." -ForegroundColor Green
+if ($script:ok -eq $script:total) {
+    Escribe "¡Todo correcto! Haz la instantánea «Skills tareas 5 y 8» (apartado 6)."
 } else {
-    Write-Host "No se pudo copiar al portapapeles: entrega el archivo del Escritorio." -ForegroundColor Yellow
+    Escribe "Revisa los puntos en [FALLO]: entre paréntesis tienes el apartado de la ficha."
+    Escribe "Puedes volver a ejecutar esta guía tantas veces como quieras."
+}
+
+# ---------- Guardar ----------
+try {
+    $escritorio = [Environment]::GetFolderPath('Desktop')
+    $archivo = Join-Path $escritorio ("Guia_SOR_02-12_{0}_{1}.txt" -f $env:COMPUTERNAME, (Get-Date -Format 'yyyy-MM-dd_HH-mm'))
+    $lineas | Out-File -FilePath $archivo -Encoding UTF8
+    Write-Host ""
+    Write-Host "Guardado también en: $archivo" -ForegroundColor Green
+} catch {
+    Write-Host "No se pudo guardar el .txt: $(($_.Exception.Message -split "`r?`n")[0])" -ForegroundColor Yellow
 }
 }
