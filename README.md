@@ -12,6 +12,7 @@ irm https://raw.githubusercontent.com/carlosgarvil/sor-scripts/main/correccion/C
 ```
 
 - `irm` descarga el script y `iex` lo ejecuta en memoria: no se guarda ningún `.ps1`, así que no le afecta la directiva de ejecución.
+- **Dirección corta (GitHub Pages):** `irm carlosgarvil.github.io/sor-scripts/g/0212.txt | iex`. Los archivos de `g/` son lanzadores de una línea, solo con caracteres ASCII, que descargan el script completo de `raw.githubusercontent.com`. Se usa `.txt` porque GitHub Pages sirve los `.ps1` como binarios y PowerShell estropearía las tildes; el script real se descarga como texto UTF-8.
 - Es una **guía**, no se entrega: muestra en la consola qué está bien (`[OK]`, en verde) y qué falta (`[FALLO]`, en rojo, con el apartado de la ficha) y guarda lo mismo en el Escritorio (`Guia_SOR_...txt`). Se puede ejecutar tantas veces como se quiera.
 - Solo se ejecutan así los scripts de este repositorio. No ejecutes con `irm | iex` scripts de origen desconocido.
 
