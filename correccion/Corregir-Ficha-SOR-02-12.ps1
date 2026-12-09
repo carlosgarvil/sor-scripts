@@ -209,6 +209,8 @@ Comprueba "La GPO Prueba_SinEjecutar está borrada" {
 }
 
 Comprueba "La herencia ya no está bloqueada en la OU Comerciales" {
+    try { Get-ADOrganizationalUnit -Identity "OU=Comerciales,$dom" | Out-Null }
+    catch { return "la OU Comerciales no existe" }
     $h = Get-GPInheritance -Target "OU=Comerciales,$dom"
     if ($h.GpoInheritanceBlocked) { return "sigue bloqueada" }
     $true
@@ -227,9 +229,23 @@ Escribe "Comprobaciones correctas: $($script:ok) de $($script:total)"
 $escritorio = [Environment]::GetFolderPath('Desktop')
 $archivo = Join-Path $escritorio ("Correccion_SOR_02-12_{0}_{1}.txt" -f $env:COMPUTERNAME, (Get-Date -Format 'yyyy-MM-dd_HH-mm'))
 $lineas | Out-File -FilePath $archivo -Encoding UTF8
-$lineas -join "`r`n" | Set-Clipboard
-
 Write-Host ""
 Write-Host "Guardado en: $archivo" -ForegroundColor Green
-Write-Host "El resultado también está copiado en el portapapeles." -ForegroundColor Green
+
+# El portapapeles a veces está ocupado (por ejemplo, por el portapapeles
+# compartido de VirtualBox): se intenta tres veces y, si no, se avisa.
+$copiado = $false
+for ($i = 1; $i -le 3 -and -not $copiado; $i++) {
+    try {
+        $lineas -join "`r`n" | Set-Clipboard -ErrorAction Stop
+        $copiado = $true
+    } catch {
+        Start-Sleep -Milliseconds 500
+    }
+}
+if ($copiado) {
+    Write-Host "El resultado también está copiado en el portapapeles." -ForegroundColor Green
+} else {
+    Write-Host "No se pudo copiar al portapapeles: entrega el archivo del Escritorio." -ForegroundColor Yellow
+}
 }
