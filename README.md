@@ -107,3 +107,13 @@ unzip entregas.zip -d entregas && ./correccion/profesor/descifrar-entregas.sh en
 ```
 
 **Ojo con el plan gratuito:** el disco se borra cuando el servicio se duerme (tras unos 15 minutos sin uso), se reinicia o se vuelve a desplegar. Descarga el .zip en cuanto terminen de entregar. Classroom sigue siendo la entrega oficial.
+
+## SOM (1º SMR) · guías de corrección
+
+Mientras no haya un repositorio propio para SOM, sus guías están en `som/`. Se ejecutan en PowerShell **dentro de la VM con Windows 10** y no necesitan administrador.
+
+| Script | Ficha | Dirección corta |
+|---|---|---|
+| `som/Corregir-Ficha-SOM-15-12.ps1` | 15/12/2026 · Actualizaciones, atributos y permisos NTFS | `irm carlosgarvil.github.io/sor-scripts/g/som-1512.txt \| iex` |
+
+Piden el nombre del alumno y comprueban que el equipo se llama `PC-` seguido de sus iniciales o su nombre. Lo que no se ve desde Windows (las instantáneas de VirtualBox, lo que pasa en el Explorador, las respuestas) sale como `[MANUAL]`.
