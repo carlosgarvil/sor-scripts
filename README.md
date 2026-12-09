@@ -1,0 +1,47 @@
+# sor-scripts
+
+Scripts de PowerShell para el módulo **Sistemas Operativos en Red (SOR)**, 2º de SMR.
+
+## Corrección de fichas (las ejecuta el alumnado)
+
+En el **cliente Windows 10**, con sesión de `SOR\Administrator` y `SRV-DC01-XX` encendido, abre PowerShell y pega:
+
+```powershell
+[Net.ServicePointManager]::SecurityProtocol = 'Tls12'
+irm https://raw.githubusercontent.com/carlosgarvil/sor-scripts/main/correccion/Corregir-Ficha-SOR-02-12.ps1 | iex
+```
+
+- `irm` descarga el script y `iex` lo ejecuta en memoria: no se guarda ningún `.ps1`, así que no le afecta la directiva de ejecución.
+- El resultado se guarda en el Escritorio (`Correccion_SOR_...txt`) y queda copiado en el portapapeles para entregarlo.
+- Solo se ejecutan así los scripts de este repositorio. No ejecutes con `irm | iex` scripts de origen desconocido.
+
+| Script | Ficha |
+|---|---|
+| `correccion/Corregir-Ficha-SOR-02-12.ps1` | 02/12/2026 · Skills (I) usuarios y directivas |
+
+Los scripts de `correccion/` están en UTF-8 **sin BOM** para que funcionen con `irm | iex`.
+
+## Informes de Active Directory
+
+Informe de texto con el servidor, las unidades organizativas, los usuarios, los grupos y las GPO.
+
+| Carpeta | Script | Dónde se ejecuta |
+|---|---|---|
+| `informes/servidor` | `Informe-AD.ps1` | En el controlador de dominio. Guarda el informe en su Escritorio. |
+| `informes/cliente-cifrado` | `1-Crear-Certificado-Profesor.ps1` | Profesor, una vez, en su equipo. |
+| | `2-Informe-AD-remoto.ps1` | Alumnado, en el cliente. Guarda el informe cifrado. |
+| | `3-Descifrar-Informes.ps1` | Profesor, para descifrar los informes. |
+| `informes/profesor` | `Informe-AD-profesor.ps1` | Portátil del profesor, por WinRM. |
+| | `Informe-AD-ssh-profesor.ps1` | Portátil del profesor, por SSH. El script no se copia al servidor. |
+
+Los scripts de `informes/` están en UTF-8 **con BOM**, para que las tildes salgan bien al ejecutarlos como archivo en Windows PowerShell 5.1.
+
+Si Windows no deja ejecutar un `.ps1` descargado:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+```
+
+## Guías
+
+- `guias/Guia-entrega-examen.md`: cómo prepara el alumnado el adaptador `PUENTE` y qué hace al entregar.
