@@ -1,0 +1,4 @@
+# Guia de correccion SOR - Ficha 03/12/2026 (lanzador corto)
+# Descarga y ejecuta la guia completa desde el repositorio carlosgarvil/sor-scripts
+[Net.ServicePointManager]::SecurityProtocol = 'Tls12'
+irm https://raw.githubusercontent.com/carlosgarvil/sor-scripts/main/correccion/Corregir-Ficha-SOR-03-12.ps1 | iex

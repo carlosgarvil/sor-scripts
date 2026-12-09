@@ -20,6 +20,9 @@ irm https://raw.githubusercontent.com/carlosgarvil/sor-scripts/main/correccion/C
 |---|---|
 | `correccion/Corregir-Ficha-SOR-02-12.ps1` | 02/12/2026 · Skills (I) usuarios y directivas (guía) |
 | `correccion/Corregir-Ficha-SOR-02-12-cifrado.ps1` | La misma, en modo examen (cifrada) |
+| `correccion/Corregir-Ficha-SOR-03-12.ps1` | 03/12/2026 · Usuarios locales, plantillas y derechos (guía) · corto: `g/0312.txt` |
+
+En las guías, lo que un script no puede comprobar (lo que se ve en la sesión de otro usuario, las respuestas de «Mi registro», las capturas…) sale como `[MANUAL]` y no cuenta en el total: no se simula. Las partes opcionales de la ficha salen como `[OPCIONAL]` y tampoco cuentan.
 
 ### Modo examen (cifrado)
 
