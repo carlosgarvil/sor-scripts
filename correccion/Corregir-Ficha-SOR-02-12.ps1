@@ -35,13 +35,19 @@ function Comprueba($descripcion, [scriptblock]$prueba) {
             Escribe "[FALLO] $descripcion"
         }
     } catch {
-        Escribe "[FALLO] $descripcion -> $($_.Exception.Message)"
+        # Solo la primera línea del error, para que el informe se lea bien
+        $msg = ($_.Exception.Message -split "`r?`n")[0]
+        Escribe "[FALLO] $descripcion -> $msg"
     }
 }
 
 function Titulo($texto) {
     Escribe ""
     Escribe "== $texto =="
+}
+
+function Existe-GPO($nombre) {
+    try { Get-GPO -Name $nombre -ErrorAction Stop | Out-Null; $true } catch { $false }
 }
 
 # ---------- Requisitos ----------
@@ -53,8 +59,17 @@ foreach ($m in 'ActiveDirectory', 'GroupPolicy') {
 }
 Import-Module ActiveDirectory, GroupPolicy
 
-$dominio = Get-ADDomain
-$dom     = $dominio.DistinguishedName
+# Si el controlador de dominio no responde, se sigue igualmente:
+# cada comprobación dará su propio FALLO y el informe se guarda.
+$errorDominio = $null
+try {
+    $dominio = Get-ADDomain
+    $dom     = $dominio.DistinguishedName
+    $dc      = (Get-ADDomainController).HostName
+} catch {
+    $errorDominio = ($_.Exception.Message -split "`r?`n")[0]
+    $dominio = $null; $dom = ''; $dc = '(no responde)'
+}
 
 # ---------- Cabecera ----------
 Escribe "CORRECCIÓN · SOR · Ficha 02/12/2026 · Skills (I) usuarios y directivas"
@@ -62,8 +77,16 @@ Escribe "Alumno/a      : $alumno"
 Escribe "Cliente       : $env:COMPUTERNAME"
 Escribe "Usuario       : $env:USERDOMAIN\$env:USERNAME"
 Escribe "Dominio       : $($dominio.DNSRoot)"
-Escribe "Controlador   : $((Get-ADDomainController).HostName)"
+Escribe "Controlador   : $dc"
 Escribe "Fecha         : $(Get-Date -Format 'dd/MM/yyyy HH:mm')"
+if ($errorDominio) {
+    Escribe "[ERROR] No se puede contactar con el dominio: $errorDominio"
+    Escribe "        ¿Está encendido SRV-DC01-XX y has iniciado sesión como SOR\Administrator?"
+}
+
+# Todo lo que sigue va dentro de try/finally: pase lo que pase,
+# al final se escribe el resumen y se guarda el archivo.
+try {
 
 # ---------- Tarea 5 ----------
 Titulo "Tarea 5 · OU, grupos y usuarios"
@@ -109,35 +132,41 @@ foreach ($grupo in $usuarios.Keys) {
 # ---------- Tarea 8 (a) ----------
 Titulo "Tarea 8 (a) · Bloqueo de cuenta en la Default Domain Policy"
 
-$pol = Get-ADDefaultDomainPasswordPolicy
 Comprueba "Umbral de bloqueo = 3 intentos" {
+    $pol = Get-ADDefaultDomainPasswordPolicy
     if ($pol.LockoutThreshold -ne 3) { return "vale $($pol.LockoutThreshold)" }
     $true
 }
 Comprueba "Duración del bloqueo = 1 minuto" {
+    $pol = Get-ADDefaultDomainPasswordPolicy
     if ($pol.LockoutDuration.TotalMinutes -ne 1) { return "vale $($pol.LockoutDuration)" }
     $true
 }
 Comprueba "Restablecer el contador tras 1 minuto" {
+    $pol = Get-ADDefaultDomainPasswordPolicy
     if ($pol.LockoutObservationWindow.TotalMinutes -ne 1) { return "vale $($pol.LockoutObservationWindow)" }
     $true
 }
 
-$bloqueadas = @(Search-ADAccount -LockedOut | Select-Object -ExpandProperty SamAccountName)
-if ($bloqueadas.Count) {
-    Escribe "[AVISO] Cuentas bloqueadas ahora mismo: $($bloqueadas -join ', ') (no resta: se desbloquean solas al minuto)"
-}
+try {
+    $bloqueadas = @(Search-ADAccount -LockedOut | Select-Object -ExpandProperty SamAccountName)
+    if ($bloqueadas.Count) {
+        Escribe "[AVISO] Cuentas bloqueadas ahora mismo: $($bloqueadas -join ', ') (no resta: se desbloquean solas al minuto)"
+    }
+} catch { }
 
 # ---------- Tarea 8 (b) ----------
 Titulo "Tarea 8 (b) · GPO Skills_SinPanel"
 
 Comprueba "Existe la GPO Skills_SinPanel con la configuración de usuario activa" {
+    if (-not (Existe-GPO 'Skills_SinPanel')) { return "la GPO Skills_SinPanel no existe" }
     $g = Get-GPO -Name Skills_SinPanel
     if ($g.GpoStatus -in 'UserSettingsDisabled', 'AllSettingsDisabled') { return "estado: $($g.GpoStatus)" }
     $true
 }
 
 Comprueba "Skills_SinPanel está vinculada al dominio y el vínculo está habilitado" {
+    if (-not (Existe-GPO 'Skills_SinPanel')) { return "la GPO Skills_SinPanel no existe" }
     $v = (Get-GPInheritance -Target $dom).GpoLinks | Where-Object DisplayName -eq 'Skills_SinPanel'
     if (-not $v) { return "no está vinculada al dominio" }
     if (-not $v.Enabled) { return "el vínculo está deshabilitado" }
@@ -145,15 +174,16 @@ Comprueba "Skills_SinPanel está vinculada al dominio y el vínculo está habili
 }
 
 Comprueba "Directiva «Prohibir el acceso a Configuración de PC y a Panel de control» habilitada" {
+    if (-not (Existe-GPO 'Skills_SinPanel')) { return "la GPO Skills_SinPanel no existe" }
     $r = Get-GPRegistryValue -Name Skills_SinPanel `
         -Key 'HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer' -ValueName NoControlPanel
     if ($r.Value -ne 1) { return "valor $($r.Value)" }
     $true
 }
 
-$permisos = Get-GPPermission -Name Skills_SinPanel -All
-
 Comprueba "Filtrado de seguridad: Especialistas tiene GpoApply" {
+    if (-not (Existe-GPO 'Skills_SinPanel')) { return "la GPO Skills_SinPanel no existe" }
+    $permisos = Get-GPPermission -Name Skills_SinPanel -All
     $p = $permisos | Where-Object { $_.Trustee.Name -eq 'Especialistas' }
     if (-not $p) { return "Especialistas no aparece en los permisos" }
     if ($p.Permission -ne 'GpoApply') { return "tiene $($p.Permission)" }
@@ -161,6 +191,8 @@ Comprueba "Filtrado de seguridad: Especialistas tiene GpoApply" {
 }
 
 Comprueba "Usuarios autentificados tiene solo Lectura (GpoRead), no GpoApply" {
+    if (-not (Existe-GPO 'Skills_SinPanel')) { return "la GPO Skills_SinPanel no existe" }
+    $permisos = Get-GPPermission -Name Skills_SinPanel -All
     # S-1-5-11 = Usuarios autentificados / Authenticated Users, en cualquier idioma
     $p = $permisos | Where-Object { $_.Trustee.Sid.Value -eq 'S-1-5-11' }
     if (-not $p) { return "no aparece: sin Lectura la GPO no se aplica a nadie" }
@@ -172,12 +204,8 @@ Comprueba "Usuarios autentificados tiene solo Lectura (GpoRead), no GpoApply" {
 Titulo "Experimento de herencia · limpieza"
 
 Comprueba "La GPO Prueba_SinEjecutar está borrada" {
-    try {
-        Get-GPO -Name Prueba_SinEjecutar | Out-Null
-        "todavía existe"
-    } catch {
-        $true   # Get-GPO da error si no la encuentra: eso es lo correcto
-    }
+    if (Existe-GPO 'Prueba_SinEjecutar') { return "todavía existe" }
+    $true
 }
 
 Comprueba "La herencia ya no está bloqueada en la OU Comerciales" {
@@ -185,6 +213,11 @@ Comprueba "La herencia ya no está bloqueada en la OU Comerciales" {
     if ($h.GpoInheritanceBlocked) { return "sigue bloqueada" }
     $true
 }
+
+} catch {
+    Escribe ""
+    Escribe "[ERROR] La corrección se detuvo antes de terminar: $(($_.Exception.Message -split "`r?`n")[0])"
+} finally {
 
 # ---------- Resumen ----------
 Titulo "Resumen"
@@ -199,3 +232,4 @@ $lineas -join "`r`n" | Set-Clipboard
 Write-Host ""
 Write-Host "Guardado en: $archivo" -ForegroundColor Green
 Write-Host "El resultado también está copiado en el portapapeles." -ForegroundColor Green
+}
