@@ -204,8 +204,26 @@ Comprueba "Usuarios autentificados tiene solo Lectura (GpoRead), no GpoApply" {
 # ---------- Limpieza del experimento ----------
 Titulo "Experimento de herencia · limpieza"
 
-Comprueba "La GPO Prueba_SinEjecutar está borrada" {
-    if (Existe-GPO 'Prueba_SinEjecutar') { return "todavía existe" }
+# La GPO de prueba NO se borra: se deja desvinculada. Así se comprueba
+# que el experimento se hizo de verdad (si no existe, no se hizo).
+Comprueba "Existe la GPO Prueba_SinEjecutar (el experimento se hizo)" {
+    if (-not (Existe-GPO 'Prueba_SinEjecutar')) { return "no existe: no se hizo el experimento o se borró" }
+    $true
+}
+
+Comprueba "Prueba_SinEjecutar quita el comando Ejecutar (NoRun = 1)" {
+    if (-not (Existe-GPO 'Prueba_SinEjecutar')) { return "la GPO Prueba_SinEjecutar no existe" }
+    $r = Get-GPRegistryValue -Name Prueba_SinEjecutar `
+        -Key 'HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer' -ValueName NoRun
+    if ($r.Value -ne 1) { return "valor $($r.Value)" }
+    $true
+}
+
+Comprueba "Prueba_SinEjecutar ya no está vinculada a ningún sitio" {
+    if (-not (Existe-GPO 'Prueba_SinEjecutar')) { return "la GPO Prueba_SinEjecutar no existe" }
+    [xml]$x = Get-GPOReport -Name Prueba_SinEjecutar -ReportType Xml
+    $v = @($x.GPO.LinksTo | Where-Object { $_ })
+    if ($v.Count) { return "sigue vinculada a: $(($v | ForEach-Object SOMPath) -join ', ')" }
     $true
 }
 
