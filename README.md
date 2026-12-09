@@ -12,7 +12,7 @@ irm https://raw.githubusercontent.com/carlosgarvil/sor-scripts/main/correccion/C
 ```
 
 - `irm` descarga el script y `iex` lo ejecuta en memoria: no se guarda ningún `.ps1`, así que no le afecta la directiva de ejecución.
-- El resultado se guarda en el Escritorio (`Correccion_SOR_...txt`) y queda copiado en el portapapeles para entregarlo.
+- En el Escritorio quedan `Correccion_SOR_...txt` y `Correccion_SOR_...zip`. **Se entrega el .zip**: lleva el .txt y su huella SHA-256. El texto también se copia al portapapeles.
 - Solo se ejecutan así los scripts de este repositorio. No ejecutes con `irm | iex` scripts de origen desconocido.
 
 | Script | Ficha |
@@ -20,6 +20,12 @@ irm https://raw.githubusercontent.com/carlosgarvil/sor-scripts/main/correccion/C
 | `correccion/Corregir-Ficha-SOR-02-12.ps1` | 02/12/2026 · Skills (I) usuarios y directivas |
 
 Los scripts de `correccion/` están en UTF-8 **sin BOM** para que funcionen con `irm | iex`.
+
+### Para el profesor
+
+`correccion/profesor/Comprobar-Entregas.ps1` abre todos los `Correccion_*.zip` de una carpeta (por ejemplo, la descarga de Classroom), comprueba que cada .txt conserva su huella SHA-256 y muestra una tabla con el alumno, el resultado y si el archivo está `OK` o `ALTERADO`. También guarda la tabla en un .csv.
+
+La huella detecta cambios hechos a mano en el .txt, pero no es una firma: quien sepa calcular un SHA-256 puede rehacerla.
 
 ## Informes de Active Directory
 

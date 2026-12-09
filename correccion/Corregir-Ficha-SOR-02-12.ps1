@@ -7,8 +7,9 @@
 #  SOR\Administrator y SRV-DC01-XX encendido. Usa las RSAT del cliente:
 #  no hace falta sesión remota.
 #
-#  Resultado: un .txt en el Escritorio y el mismo texto en el
-#  portapapeles, listo para entregarlo.
+#  Resultado: en el Escritorio, un .txt con la corrección y un .zip
+#  para entregar (el .txt y su huella SHA-256). El texto también se
+#  copia al portapapeles.
 # ============================================================
 
 $ErrorActionPreference = 'Stop'
@@ -231,6 +232,20 @@ $archivo = Join-Path $escritorio ("Correccion_SOR_02-12_{0}_{1}.txt" -f $env:COM
 $lineas | Out-File -FilePath $archivo -Encoding UTF8
 Write-Host ""
 Write-Host "Guardado en: $archivo" -ForegroundColor Green
+
+# Paquete para entregar: el .txt y su huella SHA-256 dentro de un .zip
+try {
+    $hash    = (Get-FileHash -Path $archivo -Algorithm SHA256).Hash
+    $nombre  = Split-Path $archivo -Leaf
+    $archSha = [IO.Path]::ChangeExtension($archivo, 'sha256')
+    "$hash  $nombre" | Out-File -FilePath $archSha -Encoding ASCII
+    $zip = [IO.Path]::ChangeExtension($archivo, 'zip')
+    Compress-Archive -Path $archivo, $archSha -DestinationPath $zip -Force
+    Remove-Item $archSha
+    Write-Host "Para entregar: $zip" -ForegroundColor Green
+} catch {
+    Write-Host "No se pudo crear el .zip: entrega el archivo .txt del Escritorio." -ForegroundColor Yellow
+}
 
 # El portapapeles a veces está ocupado (por ejemplo, por el portapapeles
 # compartido de VirtualBox): se intenta tres veces y, si no, se avisa.
