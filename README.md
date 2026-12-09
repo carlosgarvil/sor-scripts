@@ -18,6 +18,13 @@ irm https://raw.githubusercontent.com/carlosgarvil/sor-scripts/main/correccion/C
 | Script | Ficha |
 |---|---|
 | `correccion/Corregir-Ficha-SOR-02-12.ps1` | 02/12/2026 · Skills (I) usuarios y directivas |
+| `correccion/Corregir-Ficha-SOR-02-12-cifrado.ps1` | La misma, en versión evaluable (cifrada) |
+
+### Versión evaluable (cifrada)
+
+Los scripts `*-cifrado.ps1` muestran las comprobaciones en pantalla, pero solo guardan en el Escritorio un archivo **cifrado** `Entrega_SOR_...cms` con la parte pública del certificado del profesor. Ese archivo es el que se sube a Classroom. Si se abre, solo se ve un bloque `-----BEGIN CMS-----`: es normal.
+
+El archivo cifrado incluye además evidencias del laboratorio que no salen en pantalla (SID y GUID del dominio, GUID y fecha de creación de cada objeto, identificador de la máquina virtual). Sirven para detectar entregas fabricadas o copiadas.
 
 Los scripts de `correccion/` están en UTF-8 **sin BOM** para que funcionen con `irm | iex`.
 
@@ -26,6 +33,14 @@ Los scripts de `correccion/` están en UTF-8 **sin BOM** para que funcionen con 
 `correccion/profesor/Comprobar-Entregas.ps1` abre todos los `Correccion_*.zip` de una carpeta (por ejemplo, la descarga de Classroom), comprueba que cada .txt conserva su huella SHA-256 y muestra una tabla con el alumno, el resultado y si el archivo está `OK` o `ALTERADO`. También guarda la tabla en un .csv.
 
 La huella detecta cambios hechos a mano en el .txt, pero no es una firma: quien sepa calcular un SHA-256 puede rehacerla.
+
+`correccion/profesor/descifrar-entregas.sh` (Ubuntu) descifra con `openssl` todas las entregas `.cms` de una carpeta y crea un resumen `.csv` con alumno, cliente, resultado y SID del dominio. Si dos entregas tienen el mismo SID (vienen del mismo laboratorio), lo marca. Por defecto usa la clave de `~/certificado-sor`:
+
+```bash
+./descifrar-entregas.sh ~/Descargas/entregas
+```
+
+La clave privada **nunca** se sube a este repositorio.
 
 ## Informes de Active Directory
 
