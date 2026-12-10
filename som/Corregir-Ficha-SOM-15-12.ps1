@@ -80,7 +80,7 @@ Titulo "Tu máquina (ficha del 11/12, apartado 6)"
 Comprueba "El equipo lleva tu nombre: PC- seguido de tus iniciales o tu nombre" {
     $h = Normaliza $equipo
     if ($h -like 'DESKTOP-*') { return "se llama $equipo, el nombre que pone Windows al azar: cámbialo con Rename-Computer" }
-    if ($h -notlike 'PC-*') { return "se llama $equipo: tiene que empezar por PC-" }
+    if ($h -notlike 'PC-*') { return "se llama ${equipo}: tiene que empezar por PC-" }
     # Sin «de», «la», «del»…: «Juan de la Cruz Gil» -> JCG
     $palabras  = @((Normaliza $alumno).Split(' ', [StringSplitOptions]::RemoveEmptyEntries) |
                    Where-Object { $_ -notin 'DE', 'LA', 'DEL', 'LAS', 'LOS', 'Y', 'E' })
