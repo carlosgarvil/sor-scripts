@@ -58,6 +58,7 @@ function Normaliza($texto) {
 # Devuelve $true si la ruta conserva la herencia y solo tiene permisos heredados;
 # si no, un texto que dice qué falla
 function SoloHeredados($ruta) {
+    if (-not (Test-Path $ruta)) { return "no existe todavía: mira la comprobación de arriba" }
     $acl = Get-Acl $ruta
     if ($acl.AreAccessRulesProtected) { return "se ha quitado la herencia (Deshabilitar herencia)" }
     $propios = @($acl.Access | Where-Object { -not $_.IsInherited })
