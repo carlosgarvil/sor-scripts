@@ -55,6 +55,26 @@ function Normaliza($texto) {
         [Globalization.CharUnicodeInfo]::GetUnicodeCategory($_) -ne 'NonSpacingMark' })).ToUpper()
 }
 
+# Devuelve $true si la ruta conserva la herencia y solo tiene permisos heredados;
+# si no, un texto que dice qué falla
+function SoloHeredados($ruta) {
+    if (-not (Test-Path $ruta)) { return "no existe todavía: mira la comprobación de arriba" }
+    $acl = Get-Acl $ruta
+    if ($acl.AreAccessRulesProtected) { return "se ha quitado la herencia (Deshabilitar herencia)" }
+    $propios = @($acl.Access | Where-Object { -not $_.IsInherited })
+    if ($propios) { return "tiene permisos añadidos a mano: $(($propios | ForEach-Object IdentityReference) -join ', ')" }
+    $true
+}
+
+# SID de BUILTIN\Usuarios: no depende del idioma de Windows
+$sidUsuarios = New-Object System.Security.Principal.SecurityIdentifier('S-1-5-32-545')
+
+# ¿Aparece BUILTIN\Usuarios en los permisos de la ruta?
+function TieneUsuarios($ruta) {
+    $reglas = (Get-Acl $ruta).GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier])
+    [bool]($reglas | Where-Object { $_.IdentityReference -eq $sidUsuarios })
+}
+
 # ---------- Datos del alumno ----------
 do {
     $alumno = Read-Host "Escribe tu nombre y apellidos"
@@ -154,7 +174,7 @@ if ($defender) {
 }
 
 # ---------- Atributos ----------
-Titulo "Atributos (apartado 4)"
+Titulo "Atributos (apartado 4, ejercicio guiado A)"
 
 Comprueba "Existe la carpeta C:\Pruebas" {
     if (-not (Test-Path C:\Pruebas -PathType Container)) { return "no existe" }
@@ -182,13 +202,55 @@ Comprueba "Has cambiado el texto de nota.txt y lo has guardado (preguntas 6 y 7)
 }
 
 # ---------- Permisos ----------
-Titulo "Permisos NTFS, solo mirando (apartado 5)"
+Titulo "Permisos NTFS y herencia, solo mirando (apartado 5)"
 
 Comprueba "No has cambiado los permisos de C:\Pruebas (solo tiene permisos heredados)" {
-    $acl = Get-Acl C:\Pruebas
-    if ($acl.AreAccessRulesProtected) { return "se ha quitado la herencia" }
-    $propios = @($acl.Access | Where-Object { -not $_.IsInherited })
-    if ($propios) { return "tiene permisos añadidos a mano: $(($propios | ForEach-Object IdentityReference) -join ', ')" }
+    SoloHeredados C:\Pruebas
+}
+
+# ---------- Herencia ----------
+Titulo "Herencia (apartado 5, ejercicio guiado B)"
+
+$herencia  = 'C:\Herencia'
+$sub       = 'C:\Herencia\Sub'
+$original  = 'C:\Herencia\Sub\archivo.txt'
+$copia     = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'archivo.txt'
+
+Comprueba "Existen C:\Herencia y C:\Herencia\Sub (paso 2)" {
+    $faltan = @($herencia, $sub | Where-Object { -not (Test-Path $_ -PathType Container) })
+    if ($faltan) { return "no existe: $($faltan -join ', ')" }
+    $true
+}
+
+Comprueba "Existe C:\Herencia\Sub\archivo.txt (paso 2)" {
+    if (-not (Test-Path $original -PathType Leaf)) { return "no existe: créalo con Set-Content (si lo moviste en el paso 5, vuelve a crearlo)" }
+    $true
+}
+
+Comprueba "C:\Herencia y C:\Herencia\Sub conservan la herencia y no tienen permisos añadidos (paso 4: no pulses «Deshabilitar herencia»)" {
+    foreach ($ruta in $herencia, $sub) {
+        $r = SoloHeredados $ruta
+        if ($r -ne $true) { return "${ruta}: $r" }
+    }
+    $true
+}
+
+Comprueba "archivo.txt hereda de C:\ todos sus permisos, también los de BUILTIN\Usuarios (paso 3)" {
+    $r = SoloHeredados $original
+    if ($r -ne $true) { return $r }
+    if (-not (TieneUsuarios $original)) { return "no le llega BUILTIN\Usuarios: ¿has cambiado permisos en C:\Herencia?" }
+    $true
+}
+
+Comprueba "Existe la copia de archivo.txt en Documentos (paso 5)" {
+    if (-not (Test-Path $copia -PathType Leaf)) { return "no está en $copia : cópiala con Copy-Item" }
+    $true
+}
+
+Comprueba "La copia en Documentos hereda de tu carpeta de usuario, sin BUILTIN\Usuarios (paso 5, pregunta 10)" {
+    $r = SoloHeredados $copia
+    if ($r -ne $true) { return $r }
+    if (TieneUsuarios $copia) { return "todavía tiene BUILTIN\Usuarios, los permisos de C:\Herencia: ¿la has movido en vez de copiarla? Bórrala y cópiala con Copy-Item" }
     $true
 }
 
@@ -196,7 +258,9 @@ Comprueba "No has cambiado los permisos de C:\Pruebas (solo tiene permisos hered
 Titulo "Lo que tienes que revisar tú (no se puede comprobar desde Windows)"
 Manual "Las instantáneas «Recién instalado» y «Actualizado» están en VirtualBox, fuera de Windows: revísalas en el Ubuntu."
 Manual "El historial de actualizaciones y el intento de desinstalar la última (pregunta 14): al volver a la instantánea no queda rastro."
+Manual "Ejercicio A: el error de Add-Content con el atributo R (paso 2) y que Get-ChildItem sin -Force no muestra nota.txt (paso 3). Al quitar R y H en la pregunta 7 no queda rastro."
 Manual "Lo que se ve en el Explorador (archivos ocultos, el error al guardar) y la comparación con ls -ld en Ubuntu."
+Manual "Ejercicio B: lo que muestra icacls en cada nivel, (OI)(CI) en las carpetas y solo (I) en el archivo (pasos 1 y 3), y la columna «Heredada de» en Opciones avanzadas (paso 4)."
 Manual "Las respuestas de las preguntas 1 a 15, las tablas de antes/después y de permisos, y el exit check."
 
 } catch {
